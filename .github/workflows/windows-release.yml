@@ -1,0 +1,37 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix native-module --no-audit --no-fund
+      - run: npm run build:native
+      - run: npm run package:win
+      - run: npm test
+      - name: Create draft with verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          $installer = 'release/Natively-Windows-x64.exe'
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  Natively-Windows-x64.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          Write-Output "SHA256 $digest"
+          gh release create $tag --target $env:GITHUB_SHA --draft --title "Natively Community $version for Windows" --notes "Windows x64 build from $env:GITHUB_SHA" $installer release/Natively-Windows-x64.exe.blockmap release/latest.yml release/SHA256SUMS.txt
