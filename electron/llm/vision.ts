@@ -3,7 +3,24 @@ import sharp from 'sharp';
 import type { ChatCompletionMessageParam } from 'groq-sdk/resources/chat/completions';
 import { GROQ_IMAGE_LIMIT, GROQ_VISION_MODEL } from '../../shared/visionModels';
 
-export class ImageInputError extends Error {}
+// Only fixed messages may reach the overlay. SDK errors can include prompts,
+// images, account IDs and credentials.
+export class ScreenshotError extends Error {}
+export class ImageInputError extends ScreenshotError {}
+
+export function screenshotError(error: unknown, provider = 'The AI provider'): ScreenshotError | undefined {
+    if (error instanceof ScreenshotError) return error;
+    if (!error || typeof error !== 'object' || !('status' in error)) return;
+    switch (error.status) {
+        case 429:
+            return new ScreenshotError(`${provider} reached a screenshot rate limit. Wait a minute and retry, or choose another vision provider.`);
+        case 401:
+        case 403:
+            return new ScreenshotError(`${provider} denied screenshot access. Check the API key and model permissions in Settings.`);
+        case 413:
+            return new ScreenshotError('The screenshot request is too large. Select a smaller area or send fewer images.');
+    }
+}
 
 // Keep original screenshot pixels for code and small type. Only compress large
 // captures so three base64 images and the prompt fit Groq's 20 MB request limit.
@@ -44,6 +61,8 @@ export async function groqVisionRequest(text: string, paths: string[], system?: 
             type: 'image_url' as const, image_url: {url: `data:${mimeType};base64,${data}`}
         }))
     ]});
+    // Groq can reject a request before generation when its estimated output
+    // exceeds the Qwen account limit of 1,000 output tokens per minute.
     return {model: GROQ_VISION_MODEL, messages, reasoning_effort: 'none' as const,
-        temperature: 0.3, max_completion_tokens: 2048};
+        temperature: 0.3, max_completion_tokens: 900};
 }

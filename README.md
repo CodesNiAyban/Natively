@@ -1,24 +1,28 @@
 # Natively Community
 
-Ask questions about screenshots and meetings, then continue the conversation in the desktop overlay. For example, take a screenshot of a coding problem, choose **Analyze shot**, and ask ?Explain line by line.? The next turn can use the original question and solution without uploading the image again.
+Ask questions about screenshots and meetings, then continue the conversation in the desktop overlay. For example, take a screenshot of a coding problem, choose **Analyze shot**, and ask "Explain line by line." The next turn can use the original question and solution without uploading the image again.
 
 ## Install on Windows 10 or 11 (x64)
 
 Paste this single line into **PowerShell** in a regular user account.
 
 ```powershell
-irm https://raw.githubusercontent.com/CodesNiAyban/Natively/v2.0.7/install.ps1 | iex
+irm https://raw.githubusercontent.com/CodesNiAyban/Natively/v2.0.8/install.ps1 | iex
 ```
 
-This runs the [installer script](install.ps1) from this repository. It downloads the [Windows installer](https://github.com/CodesNiAyban/Natively/releases/download/v2.0.7/Natively-Windows-x64.exe), verifies its SHA-256 checksum and starts per-user setup. You can also download the installer directly. The build is unsigned, so Windows may display an unknown publisher warning. Only run software from a source you trust.
+This runs the [installer script](install.ps1) from this repository. It downloads the [Windows installer](https://github.com/CodesNiAyban/Natively/releases/download/v2.0.8/Natively-Windows-x64.exe), verifies its SHA-256 checksum and starts per-user setup. You can also download the installer directly. The build is unsigned, so Windows may display an unknown publisher warning. Only run software from a source you trust.
 
 The installer includes Electron, native audio capture, SQLite with vector search, and the local embedding and intent models. No Git, Node.js, Rust or Visual Studio installation is needed to use the app.
 
+## Groq screenshot limits
+
+Version 2.0.8 caps each Groq screenshot response at 900 tokens to accommodate accounts with a 1,000-token output limit per minute. You can ask for more detail in a text follow-up. If you reach the rate limit, wait for it to reset before trying again.
+
 ## First launch
 
-1. Open **Natively Community** from the Start menu. Under **Settings ? AI Providers**, configure a provider with your own API key. Use a vision-capable provider for screenshots. Cloud providers may charge for use.
+1. Open **Natively Community** from the Start menu. Under **Settings > AI Providers**, configure a provider with your own API key. Use a vision-capable provider for screenshots. Cloud providers may charge for use.
 2. For voice features, configure a speech provider and grant the necessary microphone or screen permissions. Get permission from participants before recording or sharing meeting content.
-3. For optional personalization, create and save a profile in **Settings ? Personal Intelligence**. You can start an empty interview library under **RAG Context** and add your own approved facts.
+3. For optional personalization, create and save a profile in **Settings > Personal Intelligence**. You can start an empty interview library under **RAG Context** and add your own approved facts.
 
 No personal profile, provider keys or local chat model are included. If you use Ollama, install it and download your chosen model separately. Read [Privacy](PRIVACY.md) before using sensitive content.
 

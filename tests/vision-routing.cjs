@@ -8,7 +8,7 @@ const path = require('node:path');
 const sharp = require('sharp');
 const {LLMHelper} = require('../dist-electron/electron/LLMHelper');
 const {WhatToAnswerLLM} = require('../dist-electron/electron/llm/WhatToAnswerLLM');
-const {ImageInputError} = require('../dist-electron/electron/llm/vision');
+const {ImageInputError, ScreenshotError} = require('../dist-electron/electron/llm/vision');
 const {ModelVersionManager,ModelFamily,TextModelFamily,classifyModel} =
     require('../dist-electron/electron/services/ModelVersionManager');
 
@@ -73,6 +73,7 @@ test('interview switches only image turns, preserving data, MIME, evidence and i
     const request=groq[1];
     assert.equal(request.stream,true);
     assert.equal(request.reasoning_effort,'none');
+    assert.equal(request.max_completion_tokens,900);
     const [system,user]=request.messages;
     assert.match(system.content,/screenshots/);
     assert.doesNotMatch(system.content,/Approved test evidence/);
@@ -94,6 +95,7 @@ test('standard chat, non-streaming analysis and Analyze shot without speech use 
     assert.deepEqual(chunks,[{token:'Groq reply'}]);
     assert.deepEqual(groq.map(r=>r.stream),[true,true,false,false,true]);
     assert.ok(groq.every(r=>r.model===vision&&r.messages.at(-1).content[1].image_url.url.startsWith('data:image/png;')));
+    assert.ok(groq.every(r=>r.max_completion_tokens===900));
     assert.match(groq.at(-1).messages.at(-1).content[0].text,/attached screenshots/);
 });
 
@@ -118,6 +120,22 @@ test('a typed screenshot question and its solution survive the switch back to Gr
     assert.equal(typeof content, 'string');
     for (const part of [prompt, solution, question, 'existing code in order']) assert.ok(content.includes(part));
     assert.doesNotMatch(content, /preview-bytes|data:image/);
+});
+
+test('Groq screenshot limits keep private diagnostics out of chat and respect fallback settings',async t=>{
+    const {llm, ask, google, png} = await fixture(t);
+    llm.groqClient.chat.completions.create = async () => {
+        throw Object.assign(new Error('private account and request details'), {status:429});
+    };
+    const safeLimit = error => error instanceof ScreenshotError &&
+        /Groq.*rate limit/.test(error.message) && !error.message.includes('private');
+    await assert.rejects(ask([png]),safeLimit);
+    await assert.rejects(llm.chatWithGemini('Read', [png], undefined, false, undefined, block()),safeLimit);
+    const answer = new WhatToAnswerLLM(llm);
+    await assert.rejects(collect(answer.generateStream('',undefined,undefined,[png],block())),safeLimit);
+    assert.equal(google.length,0);
+    assert.equal(await ask([png],true),'Gemini reply');
+    assert.equal(google.length,1);
 });
 
 test('provider failures require opt-in before Gemini sees the same screenshot, never retry after output',async t=>{

@@ -1,5 +1,5 @@
 // ipcHandlers.ts
-import { ImageInputError } from './llm/vision';
+import { screenshotError } from './llm/vision';
 import { resolveGeminiModel } from '../shared/visionModels';
 import { GROQ_MODEL, resolveGroqModel } from './services/groqModel';
 
@@ -409,9 +409,10 @@ export function initializeIpcHandlers(appState: AppState): void {
         }
 
       } catch (streamError: any) {
-        const message = streamError instanceof ImageInputError ? streamError.message :
-          request ? "AI provider request failed." : streamError.message || "Unknown streaming error";
-        console.error("[IPC] Streaming error:", request ? message : streamError);
+        const safeError = imagePaths?.length ? screenshotError(streamError) : undefined;
+        const message = safeError?.message ?? (request || imagePaths?.length
+          ? "AI provider request failed." : streamError.message || "Unknown streaming error");
+        console.error("[IPC] Streaming error:", request || imagePaths?.length ? message : streamError);
         event.sender.send("gemini-stream-error", message);
       }
 

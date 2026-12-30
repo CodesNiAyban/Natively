@@ -7,7 +7,7 @@ import Groq from "groq-sdk"
 import OpenAI from "openai"
 import Anthropic from "@anthropic-ai/sdk"
 import fs from "fs"
-import { geminiContents, groqVisionRequest, ImageInputError } from './llm/vision';
+import { geminiContents, groqVisionRequest, ImageInputError, ScreenshotError, screenshotError } from './llm/vision';
 import { GEMINI_FLASH_LITE, GROQ_VISION_MODEL, isGroqCloudModel, resolveGeminiModel } from '../shared/visionModels';
 import { GROQ_MODEL, resolveGroqModel } from './services/groqModel';
 import { ModelVersionManager, ModelFamily, TextModelFamily } from './services/ModelVersionManager'
@@ -888,7 +888,8 @@ ANSWER DIRECTLY:`;
       return "I apologize, but I couldn't generate a response. Please try again.";
 
     } catch (error: any) {
-      if (error instanceof ImageInputError) throw error;
+      const safeError = imagePaths?.length && screenshotError(error);
+      if (safeError) throw safeError;
       if (personalized) throw new Error("AI provider request failed.");
       console.error("[LLMHelper] Critical Error in chatWithGemini:", error);
 
@@ -1644,6 +1645,7 @@ ANSWER DIRECTLY:`;
       question: redact(message),
     });
     let started = false;
+    let failure: ScreenshotError | undefined;
     for (const provider of order) {
       if (!policy.valid() || this.interviewProvider() !== primary) break;
       try {
@@ -1670,9 +1672,10 @@ ANSWER DIRECTLY:`;
       } catch (error) {
         if (error instanceof ImageInputError) throw error;
         if (started) throw new Error('Interview stream interrupted.');
+        if (images?.length) failure ??= screenshotError(error, provider === 'groq' ? 'Groq' : 'Gemini');
       }
     }
-    throw new Error('No permitted interview provider responded.');
+    throw failure ?? new Error('No permitted interview provider responded.');
   }
 
   public async * streamChat(

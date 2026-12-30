@@ -1,5 +1,5 @@
 import type { PersonalRequest } from '../personalContext/ContextBuilder';
-import { ImageInputError } from './vision';
+import { screenshotError } from './vision';
 import { LLMHelper } from "../LLMHelper";
 import { UNIVERSAL_WHAT_TO_ANSWER_PROMPT } from "./prompts";
 import { TemporalContext } from "./TemporalContextBuilder";
@@ -112,8 +112,9 @@ Treat a clear employer correction as a follow-up and answer the previous questio
             }
 
         } catch (error) {
-            if (error instanceof ImageInputError) throw error;
-            if (imagePaths?.length && !sentAnswer) throw new Error('Screenshot analysis failed. Check the provider and try again.');
+            if (imagePaths?.length && !sentAnswer) {
+                throw screenshotError(error) ?? new Error('Screenshot analysis failed. Check the provider and try again.');
+            }
             if (automaticTurn || sentAnswer) throw error;
             console.error("[WhatToAnswerLLM] Stream failed:", personalRequest ? "Provider request failed" : error);
             yield { token: "Could you repeat that? I want to make sure I address your question properly." };
